@@ -28,7 +28,7 @@ def test_twiml_structure():
     assert set(langs) == {"en-US", "he-IL", "de-DE"}   # de-DE = recognizer for Yiddish callers
     assert langs["he-IL"]["voice"] == "he-IL-Wavenet-D"
     assert langs["he-IL"]["ttsProvider"] == "Google"
-    assert langs["he-IL"]["transcriptionProvider"] == "Google"
+    assert langs["he-IL"]["transcriptionProvider"] == "Deepgram"
 
 
 def test_twiml_without_hebrew():
