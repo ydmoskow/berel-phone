@@ -20,6 +20,7 @@ from dataclasses import dataclass
 
 EN, HE, YI = "en-US", "he-IL", "yi"
 DE = "de-DE"
+MULTI = "multi"  # Deepgram multilingual recognizer (automatic language detection)
 
 # Keypad shortcuts (DTMF). Work even while Berel is talking (reportInputDuringAgentSpeech="dtmf").
 DTMF_KEYS = {"1": EN, "2": HE, "3": YI}
@@ -58,6 +59,9 @@ def build_modes(settings) -> dict[str, LanguageMode]:
         tts = yiddish_tts_language(settings)
         stt = (getattr(settings, "yi_transcription_language", DE) or DE).strip()
         modes[YI] = LanguageMode(YI, "Yiddish", tts, stt, YIDDISH_TTS_SCRIPTS[tts])
+    if getattr(settings, "auto_detect_language", False):
+        # One multilingual recognizer for every mode: only the voice changes on a switch.
+        modes = {k: LanguageMode(m.key, m.name, m.tts, MULTI, m.script) for k, m in modes.items()}
     return modes
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .languages import DE, EN, HE, YI, LanguageMode
+from .languages import MULTI, DE, EN, HE, YI, LanguageMode
 
 PHONE_CHAVRUSA_PROMPT = """\
 You are a chavrusa, a Torah learning partner, talking with a caller on an ordinary PHONE CALL.
@@ -73,19 +73,23 @@ def language_rules(modes: dict[str, LanguageMode] | None = None) -> str:
     if modes is None:
         modes = {EN: LanguageMode(EN, "English", EN, EN, "latin"),
                  HE: LanguageMode(HE, "Hebrew", HE, HE, "hebrew")}
-    keys = ["1 for English"]
     lines = ["LANGUAGE", "- Speak English by default."]
     if HE in modes:
-        keys.append("2 for Hebrew")
         lines.append('- If the caller speaks Hebrew or asks for Hebrew, call switch_language with "he-IL" and '
                      "from then on answer in natural Hebrew.")
     if YI in modes:
-        keys.append("3 for Yiddish")
         lines.append('- If the caller speaks Yiddish or asks for Yiddish ("redt Yidish", "in Yiddish please"), '
                      'call switch_language with "yiddish" and from then on answer in Yiddish (rules below).')
-    lines.append('- If they ask for English, call switch_language with "en-US".')
-    if len(keys) > 1:
-        lines.append(f"- The caller can also press {', '.join(keys)}.")
+    lines.append('- If they speak English again or ask for English, call switch_language with "en-US".')
+    if len(modes) > 1:
+        lines.append("- Follow the caller's language by ear, at any point in the call, without being asked:")
+        lines.append("  the moment their words are in another language, switch and answer in it. Never offer")
+        lines.append("  a menu of languages and never mention keypad buttons.")
+    if any(m.stt == MULTI for m in modes.values()):
+        lines.append("- The caller is heard by a multilingual recognizer: Hebrew arrives in Hebrew letters,")
+        lines.append("  English in English. Yiddish arrives as German-looking words or as Hebrew letters")
+        lines.append("  spelling Yiddish words (ikh, nisht, vos, der Rebbe, gezogt); treat that as Yiddish,")
+        lines.append("  not German or Hebrew. A single Hebrew term inside an English sentence is still English.")
     lines.append("- In English replies, never use Hebrew letters; transliterate in Ashkenazi pronunciation.")
     if YI in modes:
         lines.append("")
@@ -97,7 +101,7 @@ def yiddish_rules(mode: LanguageMode) -> str:
     """How to speak Yiddish on this phone line. The voice and recognizer are stand-ins (no
     Conversation Relay provider supports Yiddish), so the writing has to carry the language."""
     out = [
-        "YIDDISH (after the caller pressed 3 or asked for Yiddish; stay in Yiddish until they ask for",
+        "YIDDISH (once the caller speaks or asks for Yiddish; stay in Yiddish until they switch to",
         "another language)",
         "- Speak the warm, heimishe Yiddish of an elderly Flatbush Yid who has spoken it all his life:",
         "  everyday mame-loshn as it is spoken in the beis medrish, neither markedly Chassidish nor",
@@ -136,7 +140,13 @@ def yiddish_rules(mode: LanguageMode) -> str:
             "  original Hebrew or Aramaic letters.",
             '  Sounds like: "די גמרא פרעגט א גוטע קשיא. פארוואס הייבט מען אן מיט דער נאכט?"',
         ]
-    if mode.stt == DE:
+    if mode.stt == MULTI:
+        out += [
+            "- HOW YOU HEAR THE CALLER: no phone speech recognizer knows Yiddish, so the caller's Yiddish",
+            "  may look like German or like Hebrew letters. Read it as the Yiddish the caller said, guess",
+            "  loshn-koydesh words from context, never answer in German, never mention the transcript.",
+        ]
+    elif mode.stt == DE:
         out += [
             "- HOW YOU HEAR THE CALLER: no phone speech recognizer knows Yiddish, so in Yiddish mode the",
             "  caller's words reach you through a GERMAN recognizer and look like German (for example",

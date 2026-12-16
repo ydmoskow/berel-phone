@@ -20,15 +20,9 @@ def _float(name: str, default: float) -> float:
 
 
 def default_greeting(hebrew: bool = True, yiddish: bool = True) -> str:
-    """Welcome line spoken by the English voice; names the keypad shortcuts that are enabled."""
-    base = "Shalom, this is Berel. So, what are we learning today?"
-    if hebrew and yiddish:
-        return base + " For Hebrew, press two. For Yiddish, press three, at any time."
-    if hebrew:
-        return base + " For Hebrew, press two at any time."
-    if yiddish:
-        return base + " For Yiddish, press three at any time."
-    return base
+    """Welcome line spoken by the English voice. No keypad menu: Berel follows the caller's
+    language by ear (the keypad 1/2/3 shortcuts still work silently)."""
+    return "Shalom, this is Berel. So, what are we learning today?"
 
 
 DEFAULT_GREETING = default_greeting(True, True)
@@ -60,6 +54,12 @@ class Settings:
     voice: str = "en-US-Chirp3-HD-Charon"
     transcription_provider: str = "Deepgram"
     speech_model: str = "nova-3-general"
+    # Automatic language detection: the caller is heard with Deepgram nova-3 "multi" (multilingual,
+    # includes Hebrew and German), so Berel notices when the caller changes language and follows.
+    # Twilio requires a TTS voice on the declared multi <Language> and only allows ElevenLabs there;
+    # that voice is never used, because replies are always spoken in en-US or he-IL.
+    auto_detect_language: bool = True
+    multi_tts_voice: str = "ygiXC2Oa1BiHksD3WkJZ"
     enable_hebrew: bool = True
     he_tts_provider: str = "Google"
     he_voice: str = "he-IL-Wavenet-D"
@@ -101,6 +101,8 @@ class Settings:
             voice=os.getenv("VOICE", "").strip() or cls.voice,
             transcription_provider=os.getenv("TRANSCRIPTION_PROVIDER", "").strip() or cls.transcription_provider,
             speech_model=os.getenv("SPEECH_MODEL", "").strip() or cls.speech_model,
+            auto_detect_language=_bool("AUTO_DETECT_LANGUAGE", True),
+            multi_tts_voice=os.getenv("MULTI_TTS_VOICE", "").strip() or cls.multi_tts_voice,
             enable_hebrew=_bool("ENABLE_HEBREW", True),
             he_tts_provider=os.getenv("HE_TTS_PROVIDER", "").strip() or cls.he_tts_provider,
             he_voice=os.getenv("HE_VOICE", "").strip() or cls.he_voice,
