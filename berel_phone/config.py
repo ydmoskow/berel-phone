@@ -63,8 +63,9 @@ class Settings:
     enable_hebrew: bool = True
     he_tts_provider: str = "Google"
     he_voice: str = "he-IL-Wavenet-D"
-    he_transcription_provider: str = "Google"
-    he_speech_model: str = "long"
+    he_transcription_provider: str = "Deepgram"
+    # Twilio rejected google/he-IL/long with error 64101 (2026-12-16); Deepgram nova-3 supports Hebrew.
+    he_speech_model: str = "nova-3-general"
     # Yiddish: no Conversation Relay provider supports it natively (see README "Yiddish").
     # TTS reuses a declared voice: en-US = English voice reading YIVO-style Latin Yiddish
     # (default), he-IL = Hebrew voice reading Yiddish in Hebrew letters.
