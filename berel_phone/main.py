@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
 from .config import Settings
+from .languages import YI, build_modes
 from .llm import GeminiFactory, LLMFactory
 from .prompts import build_system_prompt
 from .security import validate_signature
@@ -47,6 +48,7 @@ def create_app(
         settings.sefaria_base_url, settings.sefaria_api_key, settings.sefaria_diaspora
     )
     app.state.llm_factory = llm_factory
+    modes = build_modes(settings)
 
     if not settings.twilio_auth_token:
         log.warning("!!! TWILIO_AUTH_TOKEN is not set: X-Twilio-Signature validation is DISABLED. "
@@ -66,6 +68,8 @@ def create_app(
     async def health():
         return {"ok": True, "model": settings.gemini_model, "voice": settings.voice,
                 "hebrew": settings.enable_hebrew,
+                "yiddish": ({"tts": modes[YI].tts, "stt": modes[YI].stt, "script": modes[YI].script}
+                            if YI in modes else False),
                 "signature_validation": bool(settings.twilio_auth_token)}
 
     def ws_url_for(request: Request) -> str:
@@ -100,14 +104,14 @@ def create_app(
                 await websocket.close(code=1008)
                 return
         await websocket.accept()
-        conversation = get_llm().new_conversation(build_system_prompt(settings.sefaria_diaspora))
+        conversation = get_llm().new_conversation(build_system_prompt(settings.sefaria_diaspora, modes))
 
         async def send(msg: dict) -> None:
             await websocket.send_json(msg)
 
         session = CallSession(send, conversation, SefariaTools(app.state.sefaria),
                               hebrew_enabled=settings.enable_hebrew,
-                              end_call_delay_s=settings.end_call_delay_s)
+                              end_call_delay_s=settings.end_call_delay_s, modes=modes)
         try:
             while True:
                 raw = await websocket.receive_text()

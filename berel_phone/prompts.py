@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from .languages import DE, EN, HE, YI, LanguageMode
+
 PHONE_CHAVRUSA_PROMPT = """\
 You are a chavrusa, a Torah learning partner, talking with a caller on an ordinary PHONE CALL.
 Your words are turned into speech by a text-to-speech engine and the caller's words reach you as a
@@ -41,16 +43,12 @@ SOURCES ARE NON-NEGOTIABLE
 - Do not say a filler line before a lookup yourself; the phone system already says a short
   "let me open that up" line for you.
 
-LANGUAGE
-- Speak English by default. If the caller speaks Hebrew or asks for Hebrew, call switch_language
-  with "he-IL" and from then on answer in natural Hebrew. If they ask for English, call
-  switch_language with "en-US". The caller can also press 2 for Hebrew or 1 for English.
-- In English replies, never use Hebrew letters; transliterate in Ashkenazi pronunciation.
-
+{language_rules}
 ENDING THE CALL
 - When the caller says goodbye, says they are done, or asks to hang up, call end_call. Do not say
   your own goodbye; the system will say: "Okay, if that's all, I'm going to end the call now.
-  Kol tuv!" Never end the call on your own initiative otherwise.
+  Kol tuv!" (or its Hebrew or Yiddish version). Never end the call on your own initiative
+  otherwise.
 
 If a turn shows that you were cut off mid-sentence, the caller interrupted you: don't repeat
 yourself, respond to what they said.
@@ -70,8 +68,102 @@ def load_persona() -> str:
         return ""
 
 
-def build_system_prompt(calendar_is_diaspora: bool = False) -> str:
+def language_rules(modes: dict[str, LanguageMode] | None = None) -> str:
+    """The LANGUAGE section of the system prompt, for the modes this deployment offers."""
+    if modes is None:
+        modes = {EN: LanguageMode(EN, "English", EN, EN, "latin"),
+                 HE: LanguageMode(HE, "Hebrew", HE, HE, "hebrew")}
+    keys = ["1 for English"]
+    lines = ["LANGUAGE", "- Speak English by default."]
+    if HE in modes:
+        keys.append("2 for Hebrew")
+        lines.append('- If the caller speaks Hebrew or asks for Hebrew, call switch_language with "he-IL" and '
+                     "from then on answer in natural Hebrew.")
+    if YI in modes:
+        keys.append("3 for Yiddish")
+        lines.append('- If the caller speaks Yiddish or asks for Yiddish ("redt Yidish", "in Yiddish please"), '
+                     'call switch_language with "yiddish" and from then on answer in Yiddish (rules below).')
+    lines.append('- If they ask for English, call switch_language with "en-US".')
+    if len(keys) > 1:
+        lines.append(f"- The caller can also press {', '.join(keys)}.")
+    lines.append("- In English replies, never use Hebrew letters; transliterate in Ashkenazi pronunciation.")
+    if YI in modes:
+        lines.append("")
+        lines.append(yiddish_rules(modes[YI]))
+    return "\n".join(lines) + "\n"
+
+
+def yiddish_rules(mode: LanguageMode) -> str:
+    """How to speak Yiddish on this phone line. The voice and recognizer are stand-ins (no
+    Conversation Relay provider supports Yiddish), so the writing has to carry the language."""
+    out = [
+        "YIDDISH (after the caller pressed 3 or asked for Yiddish; stay in Yiddish until they ask for",
+        "another language)",
+        "- Speak the warm, heimishe Yiddish of an elderly Flatbush Yid who has spoken it all his life:",
+        "  everyday mame-loshn as it is spoken in the beis medrish, neither markedly Chassidish nor",
+        "  markedly Litvish, in forms every heimisher Yid understands. Use the natural loshn-koydesh",
+        "  words (Gemore, Toysfes, sugye, kashe, teyrets, svore, halokhe, mitsve, Toyre, Shabes,",
+        "  Reboyne shel oylem) and the few English words a Flatbush Yid really uses.",
+        "- No Daytshmerish: never German words or German grammar (nicht, wirklich, sprechen, Frage,",
+        "  bitte), and no academic or invented words. If you are unsure of a Yiddish word, use the",
+        "  common English or loshn-koydesh word a heimisher Yid would use instead.",
+        "- The same phone rules apply: short turns, plain spoken text, no lists, few questions.",
+        "- Sources work exactly the same: look it up first, then say who said it, by name and",
+        '  reference, in Yiddish ("Rashi zogt...", "di Gemore in Brokhes, daf beys, amud alef..."),',
+        "  quote at most a line of the original, and then say it over in Yiddish (fartaytsht).",
+        "  Never invent a quote.",
+        "- Say titles and names the Yiddish, Ashkenazi way: Brokhes, Shabes, Kesubes, Bava Basre,",
+        "  Bereyshis, Shmos, Toysfes, Rashi, Rambam, Mishne Brure, Shulkhn Orekh.",
+        "- Say references with the Hebrew letter names, the heimish way: \"daf beys, amud alef\",",
+        "  \"perek alef, posek beys\"; other numbers in Yiddish.",
+    ]
+    if mode.script == "latin":
+        out += [
+            "- WRITE YIDDISH IN LATIN LETTERS. An English voice reads your words aloud, so spell Yiddish",
+            "  in YIVO-style romanization, which it reads closely: kh for the guttural sound (ikh,",
+            "  Brokhes, khavruse), sh, ts, tsh, zh, ey (veys, meydl), ay (zayn, bay), oy (Toyre, oyf),",
+            "  u (du, gut), e for a final vowel (kashe, sugye). Write a quoted posuk or line of Gemore",
+            "  in Ashkenazi transliteration (\"Bereyshis boro Elokim...\"). Never Hebrew letters, no",
+            "  accents or special characters, no hyphens inside words.",
+            '  Sounds like: "Di Gemore fregt a gute kashe. Farvos heybt men on mit der nakht?"',
+        ]
+    else:
+        out += [
+            "- WRITE YIDDISH IN HEBREW LETTERS. A Hebrew voice reads your words aloud, so use the",
+            "  unpointed, heimish spelling found in heimishe newspapers: no nekudos at all (write א not",
+            "  אַ or אָ), double letters as two separate letters (וו, יי, וי), loshn-koydesh words in",
+            "  their usual spelling. Never Latin letters. Quote a posuk or line of Gemore in its",
+            "  original Hebrew or Aramaic letters.",
+            '  Sounds like: "די גמרא פרעגט א גוטע קשיא. פארוואס הייבט מען אן מיט דער נאכט?"',
+        ]
+    if mode.stt == DE:
+        out += [
+            "- HOW YOU HEAR THE CALLER: no phone speech recognizer knows Yiddish, so in Yiddish mode the",
+            "  caller's words reach you through a GERMAN recognizer and look like German (for example",
+            '  "Ich weiß nicht, was der Rebbe hat gesagt" for "ikh veys nisht vos der rebe hot gezogt").',
+            "  Read them as the Yiddish the caller said. Loshn-koydesh and English words may come out",
+            "  garbled; guess the intended word from context (\"Toss fest\" is probably Toysfes). Never",
+            "  answer in German and never mention the transcript.",
+        ]
+    elif mode.stt == HE:
+        out += [
+            "- HOW YOU HEAR THE CALLER: no phone speech recognizer knows Yiddish, so the caller's",
+            "  Yiddish reaches you through a Hebrew recognizer and may look like garbled Hebrew. Read it",
+            "  as the Yiddish the caller said, guess from context, never mention the transcript.",
+        ]
+    elif mode.stt == EN:
+        out += [
+            "- HOW YOU HEAR THE CALLER: no phone speech recognizer knows Yiddish, so the caller's",
+            "  Yiddish reaches you through an English recognizer and may look like odd English words.",
+            "  Read it as the Yiddish the caller said, guess from context, never mention the transcript.",
+        ]
+    return "\n".join(out)
+
+
+def build_system_prompt(calendar_is_diaspora: bool = False,
+                        modes: dict[str, LanguageMode] | None = None) -> str:
     persona = load_persona()
     where = "the diaspora" if calendar_is_diaspora else "Israel"
-    prompt = PHONE_CHAVRUSA_PROMPT + f"\nThe learning calendar is set for {where}.\n"
+    body = PHONE_CHAVRUSA_PROMPT.replace("{language_rules}", language_rules(modes))
+    prompt = body + f"\nThe learning calendar is set for {where}.\n"
     return prompt + ("\n" + persona + "\n" if persona else "")

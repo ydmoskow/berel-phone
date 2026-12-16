@@ -19,15 +19,24 @@ def _float(name: str, default: float) -> float:
         return default
 
 
-DEFAULT_GREETING = (
-    "Shalom, this is Berel. So, what are we learning today? "
-    "For Hebrew, press two at any time."
-)
+def default_greeting(hebrew: bool = True, yiddish: bool = True) -> str:
+    """Welcome line spoken by the English voice; names the keypad shortcuts that are enabled."""
+    base = "Shalom, this is Berel. So, what are we learning today?"
+    if hebrew and yiddish:
+        return base + " For Hebrew, press two. For Yiddish, press three, at any time."
+    if hebrew:
+        return base + " For Hebrew, press two at any time."
+    if yiddish:
+        return base + " For Yiddish, press three at any time."
+    return base
+
+
+DEFAULT_GREETING = default_greeting(True, True)
 DEFAULT_HINTS = (
     "Gemara,Mishnah,Rashi,Tosfos,Rambam,Ramban,Rashba,Ritva,Maharsha,Shulchan Aruch,"
     "Mishnah Berurah,Bereishis,Shemos,Vayikra,Bamidbar,Devarim,parsha,daf yomi,sugya,"
     "kasha,teirutz,svara,halacha,Shabbos,Brachos,Kesubos,Bava Kamma,Bava Metzia,Bava Basra,"
-    "Sefaria,Berel"
+    "Sefaria,Berel,Yiddish,Gemore,Toysfes"
 )
 
 
@@ -56,6 +65,19 @@ class Settings:
     he_voice: str = "he-IL-Wavenet-D"
     he_transcription_provider: str = "Google"
     he_speech_model: str = "long"
+    # Yiddish: no Conversation Relay provider supports it natively (see README "Yiddish").
+    # TTS reuses a declared voice: en-US = English voice reading YIVO-style Latin Yiddish
+    # (default), he-IL = Hebrew voice reading Yiddish in Hebrew letters.
+    # STT uses a supported recognizer: de-DE (German, Deepgram nova-3) by default.
+    enable_yiddish: bool = True
+    yi_tts_language: str = "en-US"
+    yi_transcription_language: str = "de-DE"
+    yi_transcription_provider: str = "Deepgram"
+    yi_speech_model: str = "nova-3-general"
+    # TTS settings for the extra <Language> entry the Yiddish recognizer needs (Twilio requires a
+    # voice per declared language; Berel never tags replies with it).
+    yi_tts_provider: str = "Google"
+    yi_voice: str = "de-DE-Chirp3-HD-Charon"
 
     welcome_greeting: str = DEFAULT_GREETING
     hints: str = DEFAULT_HINTS
@@ -83,7 +105,15 @@ class Settings:
             he_voice=os.getenv("HE_VOICE", "").strip() or cls.he_voice,
             he_transcription_provider=os.getenv("HE_TRANSCRIPTION_PROVIDER", "").strip() or cls.he_transcription_provider,
             he_speech_model=os.getenv("HE_SPEECH_MODEL", "").strip() or cls.he_speech_model,
-            welcome_greeting=os.getenv("WELCOME_GREETING", "").strip() or DEFAULT_GREETING,
+            enable_yiddish=_bool("ENABLE_YIDDISH", True),
+            yi_tts_language=os.getenv("YI_TTS_LANGUAGE", "").strip() or cls.yi_tts_language,
+            yi_transcription_language=os.getenv("YI_TRANSCRIPTION_LANGUAGE", "").strip() or cls.yi_transcription_language,
+            yi_transcription_provider=os.getenv("YI_TRANSCRIPTION_PROVIDER", "").strip() or cls.yi_transcription_provider,
+            yi_speech_model=os.getenv("YI_SPEECH_MODEL", "").strip() or cls.yi_speech_model,
+            yi_tts_provider=os.getenv("YI_TTS_PROVIDER", "").strip() or cls.yi_tts_provider,
+            yi_voice=os.getenv("YI_VOICE", "").strip() or cls.yi_voice,
+            welcome_greeting=os.getenv("WELCOME_GREETING", "").strip() or default_greeting(
+                _bool("ENABLE_HEBREW", True), _bool("ENABLE_YIDDISH", True)),
             hints=os.getenv("STT_HINTS", "").strip() or DEFAULT_HINTS,
             end_call_delay_s=_float("END_CALL_DELAY_S", 6.0),
             max_tool_rounds=int(_float("MAX_TOOL_ROUNDS", 5)),

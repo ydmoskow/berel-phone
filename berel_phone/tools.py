@@ -67,10 +67,10 @@ TOOL_DECLARATIONS: list[dict[str, Any]] = [
     },
     {
         "name": "switch_language",
-        "description": "Switch the call's speech language (both what the caller hears and what is recognized). Use 'he-IL' when the caller speaks or asks for Hebrew, 'en-US' for English.",
+        "description": "Switch the call's speech language (both what the caller hears and what is recognized). Use 'he-IL' when the caller speaks or asks for Hebrew, 'yiddish' when they speak or ask for Yiddish, 'en-US' for English.",
         "parameters": {
             "type": "object",
-            "properties": {"language": {"type": "string", "enum": ["en-US", "he-IL"]}},
+            "properties": {"language": {"type": "string", "enum": ["en-US", "he-IL", "yiddish"]}},
             "required": ["language"],
         },
     },
@@ -87,6 +87,10 @@ TOOL_DECLARATIONS: list[dict[str, Any]] = [
 FILLERS = {
     "en": ["Let me open that up.", "One moment, I'm opening it.", "Let me look inside.", "Okay, pulling it up."],
     "he": ["רגע, אני פותח את זה.", "שנייה, אני מסתכל בפנים."],
+    # Yiddish in YIVO-style Latin letters, read by the English voice (default Yiddish mode)
+    "yi": ["A rege, ikh efn es.", "Vart a minut, ikh kuk arayn.", "Lomir zen vos es shteyt."],
+    # Yiddish in unpointed heimish Hebrew-letter spelling, read by the Hebrew voice (YI_TTS_LANGUAGE=he-IL)
+    "yi-hebrew": ["א רגע, איך עפן עס.", "ווארט א מינוט, איך קוק אריין."],
 }
 
 

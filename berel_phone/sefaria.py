@@ -34,6 +34,11 @@ ASHKENAZI_TITLES = {
     "Tosfos": "Tosafot", "Mishna Brura": "Mishnah Berurah", "Mishnah Brurah": "Mishnah Berurah",
     "Koheles": "Ecclesiastes", "Shir Hashirim": "Song of Songs", "Mishlei": "Proverbs",
     "Tehillim": "Psalms", "Iyov": "Job", "Rus": "Ruth", "Esther": "Esther", "Eicha": "Lamentations",
+    # Yiddish (YIVO-style) forms Berel uses in Yiddish mode
+    "Bereyshis": "Genesis", "Shmos": "Exodus", "Bamidber": "Numbers", "Brokhes": "Berakhot",
+    "Shabes": "Shabbat", "Kesubes": "Ketubot", "Yevomes": "Yevamot", "Bava Basre": "Bava Batra",
+    "Toysfes": "Tosafot", "Mishne Brure": "Mishnah Berurah", "Shulkhn Orekh": "Shulchan Arukh",
+    "Pirkey Oves": "Pirkei Avot", "Tilim": "Psalms",
 }
 _TITLE_RE = re.compile(
     r"\b(" + "|".join(re.escape(k) for k in sorted(ASHKENAZI_TITLES, key=len, reverse=True)) + r")\b",
