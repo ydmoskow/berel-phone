@@ -89,7 +89,7 @@ def test_goodbye_ends_call(settings, fake_sefaria):
         ws.send_text(prompt("Thanks Berel, that's all, bye"))
         bye = ws.receive_json()
         end = ws.receive_json()
-    assert bye == {"type": "text", "token": GOODBYE["en-US"], "last": True, "lang": "en-US"}
+    assert bye == {"type": "text", "token": GOODBYE["en"], "last": True, "lang": "en-US"}
     assert end["type"] == "end" and "goodbye" in end["handoffData"]
 
 

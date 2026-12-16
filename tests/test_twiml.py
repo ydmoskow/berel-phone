@@ -25,14 +25,14 @@ def test_twiml_structure():
     assert relay.get("interruptible") == "any"
     assert relay.get("dtmfDetection") == "true"
     langs = {l.get("code"): l.attrib for l in relay.findall("Language")}
-    assert set(langs) == {"en-US", "he-IL"}
+    assert set(langs) == {"en-US", "he-IL", "de-DE"}   # de-DE = recognizer for Yiddish callers
     assert langs["he-IL"]["voice"] == "he-IL-Wavenet-D"
     assert langs["he-IL"]["ttsProvider"] == "Google"
     assert langs["he-IL"]["transcriptionProvider"] == "Google"
 
 
 def test_twiml_without_hebrew():
-    xml = build_twiml("wss://x.example/ws", Settings(enable_hebrew=False))
+    xml = build_twiml("wss://x.example/ws", Settings(enable_hebrew=False, enable_yiddish=False))
     relay = ET.fromstring(xml.split("?>", 1)[1]).find("Connect/ConversationRelay")
     assert [l.get("code") for l in relay.findall("Language")] == ["en-US"]
 
