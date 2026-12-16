@@ -32,14 +32,14 @@ def client(settings, fake_sefaria, scripts):
 # ---- configuration / TwiML ------------------------------------------------------------------
 
 def test_default_modes_include_yiddish():
-    modes = build_modes(Settings())
+    modes = build_modes(Settings(auto_detect_language=False))
     assert set(modes) == {EN, HE, YI}
     yi = modes[YI]
     assert (yi.tts, yi.stt, yi.script, yi.short) == (EN, DE, "latin", "yi")
 
 
 def test_twiml_declares_german_recognizer_for_yiddish():
-    relay = relay_of(Settings())
+    relay = relay_of(Settings(auto_detect_language=False))
     langs = {l.get("code"): l.attrib for l in relay.findall("Language")}
     assert list(langs) == ["en-US", "he-IL", "de-DE"]
     de = langs["de-DE"]
@@ -47,27 +47,24 @@ def test_twiml_declares_german_recognizer_for_yiddish():
     assert de["ttsProvider"] == "Google" and de["voice"] == "de-DE-Chirp3-HD-Charon"
     # never a made-up "yi" code: Twilio would reject a language no provider supports
     assert not any(code.startswith("yi") for code in langs)
-    assert "press three" in relay.get("welcomeGreeting")
-    assert "press two" in relay.get("welcomeGreeting")
+    assert "press" not in relay.get("welcomeGreeting")  # no phone-tree menu
 
 
 def test_greeting_follows_enabled_languages():
-    assert "three" not in relay_of(Settings(enable_yiddish=False)).get("welcomeGreeting")
-    g = relay_of(Settings(enable_hebrew=False)).get("welcomeGreeting")
-    assert "three" in g and "two" not in g
+    assert "press" not in relay_of(Settings(auto_detect_language=False, enable_yiddish=False)).get("welcomeGreeting")
     assert default_greeting(False, False).endswith("learning today?")
-    assert "Yiddish, press three" in DEFAULT_GREETING
+    assert "press" not in DEFAULT_GREETING
     # a custom greeting is used verbatim
-    assert relay_of(Settings(welcome_greeting="Hi")).get("welcomeGreeting") == "Hi"
+    assert relay_of(Settings(auto_detect_language=False, welcome_greeting="Hi")).get("welcomeGreeting") == "Hi"
 
 
 def test_yiddish_reusing_english_recognizer_adds_no_language():
-    relay = relay_of(Settings(yi_transcription_language="en-US"))
+    relay = relay_of(Settings(auto_detect_language=False, yi_transcription_language="en-US"))
     assert [l.get("code") for l in relay.findall("Language")] == ["en-US", "he-IL"]
 
 
 def test_hebrew_script_yiddish_declares_hebrew_even_if_hebrew_mode_off():
-    s = Settings(enable_hebrew=False, yi_tts_language="he-IL")
+    s = Settings(auto_detect_language=False, enable_hebrew=False, yi_tts_language="he-IL")
     modes = build_modes(s)
     assert set(modes) == {EN, YI} and modes[YI].script == "hebrew" and modes[YI].short == "yi-hebrew"
     codes = [l.get("code") for l in relay_of(s).findall("Language")]
@@ -75,13 +72,14 @@ def test_hebrew_script_yiddish_declares_hebrew_even_if_hebrew_mode_off():
 
 
 def test_unknown_yiddish_tts_falls_back_to_english_voice():
-    assert build_modes(Settings(yi_tts_language="yi-YI"))[YI].tts == EN
+    assert build_modes(Settings(auto_detect_language=False, yi_tts_language="yi-YI"))[YI].tts == EN
 
 
 def test_settings_from_env(monkeypatch):
+    monkeypatch.setenv("AUTO_DETECT_LANGUAGE", "false")
     monkeypatch.setenv("ENABLE_YIDDISH", "false")
     s = Settings.from_env()
-    assert s.enable_yiddish is False and "three" not in s.welcome_greeting
+    assert s.enable_yiddish is False and "press" not in s.welcome_greeting
     monkeypatch.setenv("ENABLE_YIDDISH", "true")
     monkeypatch.setenv("YI_TTS_LANGUAGE", "he-IL")
     monkeypatch.setenv("YI_TRANSCRIPTION_LANGUAGE", "he-IL")
@@ -112,8 +110,8 @@ def test_yiddish_phrases_exist_and_latin_ones_have_no_hebrew_letters():
 # ---- prompt -----------------------------------------------------------------------------------
 
 def test_prompt_has_yiddish_rules():
-    p = build_system_prompt(False, build_modes(Settings()))
-    assert '"yiddish"' in p and "3 for Yiddish" in p
+    p = build_system_prompt(False, build_modes(Settings(auto_detect_language=False)))
+    assert '"yiddish"' in p and "by ear" in p and "keypad" in p
     assert "YIVO" in p and "LATIN LETTERS" in p
     assert "GERMAN recognizer" in p and "Daytshmerish" in p
     assert "Rashi zogt" in p                       # sources still cited by name
@@ -122,14 +120,14 @@ def test_prompt_has_yiddish_rules():
 
 
 def test_prompt_hebrew_script_variant():
-    p = build_system_prompt(False, build_modes(Settings(yi_tts_language="he-IL", yi_transcription_language="he-IL")))
+    p = build_system_prompt(False, build_modes(Settings(auto_detect_language=False, yi_tts_language="he-IL", yi_transcription_language="he-IL")))
     assert "HEBREW LETTERS" in p and "LATIN LETTERS" not in p and "Hebrew recognizer" in p
 
 
 def test_prompt_without_yiddish():
-    p = build_system_prompt(False, build_modes(Settings(enable_yiddish=False)))
+    p = build_system_prompt(False, build_modes(Settings(auto_detect_language=False, enable_yiddish=False)))
     assert "yiddish" not in p.split("ENDING THE CALL")[0].lower().replace("yiddish touches", "")
-    assert "2 for Hebrew" in p
+    assert '"he-IL"' in p and "by ear" in p
 
 
 # ---- call behaviour ---------------------------------------------------------------------------
@@ -202,7 +200,7 @@ def test_back_to_english_from_yiddish(settings, fake_sefaria):
 
 
 def test_hebrew_script_yiddish_mode_uses_hebrew_voice(fake_sefaria):
-    s = Settings(public_base_url="https://berel.example.com", end_call_delay_s=0.05, yi_tts_language="he-IL")
+    s = Settings(auto_detect_language=False, public_base_url="https://berel.example.com", end_call_delay_s=0.05, yi_tts_language="he-IL")
     c, f = client(s, fake_sefaria, [[TextDelta("גוט, לאמיר לערנען. "), TextDelta("וואס לערנט איר היינט?")]])
     with c.websocket_connect("/ws") as ws:
         ws.send_text(setup_msg())
@@ -217,7 +215,7 @@ def test_hebrew_script_yiddish_mode_uses_hebrew_voice(fake_sefaria):
 
 
 def test_yiddish_disabled_ignores_key_3_and_tool(fake_sefaria):
-    s = Settings(public_base_url="https://berel.example.com", end_call_delay_s=0.05, enable_yiddish=False)
+    s = Settings(auto_detect_language=False, public_base_url="https://berel.example.com", end_call_delay_s=0.05, enable_yiddish=False)
     c, f = client(s, fake_sefaria, [[ToolCall("switch_language", {"language": "yiddish"}), TextDelta("Okay.")]])
     with c.websocket_connect("/ws") as ws:
         ws.send_text(setup_msg())

@@ -104,7 +104,8 @@ def fake_sefaria(requests_seen):
 @pytest.fixture
 def settings():
     return Settings(public_base_url="https://berel.example.com", twilio_auth_token="",
-                    gemini_api_key="", end_call_delay_s=0.05)
+                    gemini_api_key="", end_call_delay_s=0.05,
+                    auto_detect_language=False)
 
 
 def drain_until_last(ws, limit=50):

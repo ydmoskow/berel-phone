@@ -10,7 +10,7 @@ from conftest import FakeFactory
 
 
 def test_twiml_structure():
-    s = Settings(welcome_greeting='Shalom & "welcome"')
+    s = Settings(auto_detect_language=False, welcome_greeting='Shalom & "welcome"')
     xml = build_twiml("wss://berel.example.com/ws", s)
     assert xml.startswith('<?xml version="1.0" encoding="UTF-8"?>')
     root = ET.fromstring(xml.split("?>", 1)[1])
@@ -32,14 +32,14 @@ def test_twiml_structure():
 
 
 def test_twiml_without_hebrew():
-    xml = build_twiml("wss://x.example/ws", Settings(enable_hebrew=False, enable_yiddish=False))
+    xml = build_twiml("wss://x.example/ws", Settings(auto_detect_language=False, enable_hebrew=False, enable_yiddish=False))
     relay = ET.fromstring(xml.split("?>", 1)[1]).find("Connect/ConversationRelay")
     assert [l.get("code") for l in relay.findall("Language")] == ["en-US"]
 
 
 def test_twiml_requires_wss():
     with pytest.raises(ValueError):
-        build_twiml("ws://insecure.example/ws", Settings())
+        build_twiml("ws://insecure.example/ws", Settings(auto_detect_language=False))
 
 
 def test_twiml_endpoint_and_health(settings, fake_sefaria):
