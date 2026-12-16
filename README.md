@@ -65,7 +65,7 @@ Everything below follows Twilio's docs (links at the bottom).
 | Feature | Where | What we do |
 |---|---|---|
 | `<Connect><ConversationRelay>` | `berel_phone/twiml.py` | `url` (wss), `welcomeGreeting`, `language="en-US"`, `ttsProvider="Google"`, `voice="en-US-Chirp3-HD-Charon"`, `transcriptionProvider="Deepgram"`, `speechModel="nova-3-general"`, `interruptible="any"`, `dtmfDetection="true"`, `reportInputDuringAgentSpeech="dtmf"`, `hints` (Gemara vocabulary) |
-| `<Language>` elements | `twiml.py` | `en-US` (Google Chirp3 HD Charon + Deepgram), `he-IL` (Google `he-IL-Wavenet-D` + Google STT `long`) and `de-DE` (Deepgram `nova-3-general`: the recognizer for Yiddish callers, see [Yiddish](#yiddish)) |
+| `<Language>` elements | `twiml.py` | `en-US` (Google Chirp3 HD Charon + Deepgram), `he-IL` (Google `he-IL-Wavenet-D` + Deepgram `nova-3-general`; Twilio rejects Google `long` for he-IL with error 64101) and `de-DE` (Deepgram `nova-3-general`: the recognizer for Yiddish callers, see [Yiddish](#yiddish)) |
 | `setup` | `session.py` | stores `callSid` |
 | `prompt` | `session.py` | handled when `last` is true; starts a streamed reply |
 | `interrupt` | `session.py` | cancels the reply task; history keeps only `utteranceUntilInterrupt` |
@@ -86,7 +86,7 @@ Everything below follows Twilio's docs (links at the bottom).
   No listed voice is truly "old", so the age, warmth and Yiddish lilt come from the *writing*
   (persona: word choice, Ashkenazi transliteration, sentence rhythm).
 * **Hebrew: Google `he-IL-Wavenet-D`** (male neural voice from the same Twilio list; `he-IL-Wavenet-B`
-  is the other male option). STT for Hebrew uses Google's `long` model.
+  is the other male option). STT for Hebrew uses Deepgram `nova-3-general` (Twilio rejects Google `long` for he-IL).
 * Any voice Twilio lists can be swapped in through env vars (`TTS_PROVIDER`, `VOICE`, `HE_VOICE`, ...),
   including ElevenLabs voice IDs (append `-v4` as Twilio recommends).
 
@@ -285,7 +285,7 @@ handshake, and Gemini history handling with function calls.
 * Prebuilt TTS voices: the "elderly Yiddish" quality comes from the writing, not the voice.
 * Speech recognition of Hebrew/Aramaic terms inside English can be shaky; `hints` help, and the
   prompt tells the model to guess the intended word.
-* Hebrew STT/TTS uses Google (`long`, `he-IL-Wavenet-D`); verify on a test call that your account
+* Hebrew uses Deepgram `nova-3-general` STT and Google `he-IL-Wavenet-D` TTS; verify on a test call that your account
   accepts this combination (an invalid combination ends the session with error 64101/64106).
 * Yiddish has no native STT/TTS on Conversation Relay: Berel speaks it through the English voice in
   Latin transliteration and hears it through a German recognizer (see [Yiddish](#yiddish)). It is
