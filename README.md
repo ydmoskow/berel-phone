@@ -2,7 +2,7 @@
 
 **Call a chavrusa.** Berel Phone is a voice-first Torah learning partner you reach with an ordinary
 phone call. "Berel" is an elderly Flatbush talmid chacham: warm, sharp, a little Yiddish in his
-English, and strict about sources. He speaks **English, Hebrew and Yiddish** (press 1, 2 or 3). He looks things up in the [Sefaria](https://www.sefaria.org)
+English, and strict about sources. He speaks **English, Hebrew and Yiddish** and follows the caller's language by ear. He looks things up in the [Sefaria](https://www.sefaria.org)
 library mid-call and only cites what he actually fetched.
 
 Built for the **Twilio Voice AI Hackathon, Track 2: Voice-First NPC**. Berel is a character you
@@ -95,9 +95,12 @@ Everything below follows Twilio's docs (links at the bottom).
 * The call starts in English. Modes are defined in `berel_phone/languages.py`; every TTS/STT code a
   mode can switch to is declared with `<Language>` (Twilio requires a language to be configured
   before you switch to it or tag tokens with it).
-* **Keypad:** press **1** for English, **2** for Hebrew, **3** for Yiddish (works even while Berel is
-  talking). The welcome greeting says so: *"For Hebrew, press two. For Yiddish, press three, at any
-  time."*
+* **Language by ear:** the caller is heard with Deepgram nova-3 `multi` (automatic language detection, set with
+  `transcriptionLanguage="multi"` and a declared `<Language code="multi">`, which Twilio requires to carry an ElevenLabs
+  voice that is never used). When the caller starts speaking Hebrew or Yiddish, or asks for it, Gemini calls
+  `switch_language` and only the voice changes. Turn it off with `AUTO_DETECT_LANGUAGE=false`.
+* **Keypad (unannounced):** **1** English, **2** Hebrew, **3** Yiddish (works even while Berel is
+  talking). The greeting does not mention them, so the call never sounds like a phone tree.
 * **By voice:** Gemini has a `switch_language` tool (`"en-US"`, `"he-IL"`, `"yiddish"`); when the caller
   asks for another language it calls it and the server sends the docs' `language` message, which
   sets `ttsLanguage` and `transcriptionLanguage` (separately for Yiddish).
