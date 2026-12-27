@@ -100,6 +100,8 @@ class SefariaClient:
             if key and key not in out:
                 out[key] = clean_text(v.get("text"))
                 out[key + "_version"] = v.get("versionTitle", "")
+                if v.get("license"):
+                    out[key + "_license"] = str(v.get("license"))
         if data.get("warnings") and not (out.get("hebrew") or out.get("english")):
             out["ok"] = False
             out["error"] = clean_text(data.get("warnings"), 300)

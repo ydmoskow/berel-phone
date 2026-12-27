@@ -84,6 +84,11 @@ class Settings:
     hints: str = DEFAULT_HINTS
     end_call_delay_s: float = 6.0
     max_tool_rounds: int = 5
+    # Meeting Berel (Recall.ai bot webpage -> Twilio Voice SDK -> Conversation Relay); see meeting.py
+    meeting_greeting: str = ""                    # empty = he joins silently
+    meeting_interrupt_sensitivity: str = "medium"
+    meeting_max_minutes: float = 55.0             # Cloud Run closes WebSockets at 60 min
+    meeting_max_bots_per_day: int = 6
     extra: dict = field(default_factory=dict)
 
     @classmethod
@@ -120,4 +125,8 @@ class Settings:
             hints=os.getenv("STT_HINTS", "").strip() or DEFAULT_HINTS,
             end_call_delay_s=_float("END_CALL_DELAY_S", 6.0),
             max_tool_rounds=int(_float("MAX_TOOL_ROUNDS", 5)),
+            meeting_greeting=os.getenv("MEETING_GREETING", "").strip(),
+            meeting_interrupt_sensitivity=os.getenv("MEETING_INTERRUPT_SENSITIVITY", "").strip() or "medium",
+            meeting_max_minutes=_float("MEETING_MAX_MINUTES", 55.0),
+            meeting_max_bots_per_day=int(_float("MEETING_MAX_BOTS_PER_DAY", 6)),
         )

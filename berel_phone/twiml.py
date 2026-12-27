@@ -10,7 +10,14 @@ from .config import DEFAULT_GREETING, Settings, default_greeting
 from .languages import EN, HE, MULTI, YI, build_modes
 
 
-def build_twiml(ws_url: str, settings: Settings) -> str:
+MEETING_HINTS = "Berel,Reb Berel,בערל"
+
+
+def build_twiml(ws_url: str, settings: Settings, meeting: bool = False,
+                parameters: dict[str, str] | None = None) -> str:
+    """TwiML for a phone call, or (meeting=True) for Meeting Berel: the Voice SDK call placed by the meeting
+    bot's webpage. In a meeting there is no greeting and no keypad; speech barges in (medium sensitivity,
+    backchannels like "uh-huh" ignored) and speech said over Berel is still reported, so "Berel, stop" works."""
     if not ws_url.startswith("wss://"):
         # The docs require the url attribute to begin with wss://
         raise ValueError("ConversationRelay url must begin with wss://")
@@ -42,7 +49,20 @@ def build_twiml(ws_url: str, settings: Settings) -> str:
         del attrs["language"]
         attrs["ttsLanguage"] = EN
         attrs["transcriptionLanguage"] = MULTI
+    if meeting:
+        for k in ("welcomeGreeting", "welcomeGreetingInterruptible", "dtmfDetection"):
+            attrs.pop(k, None)
+        if settings.meeting_greeting:
+            attrs["welcomeGreeting"] = settings.meeting_greeting
+            attrs["welcomeGreetingInterruptible"] = "speech"
+        attrs["interruptible"] = "speech"
+        attrs["interruptSensitivity"] = settings.meeting_interrupt_sensitivity
+        attrs["ignoreBackchannel"] = "true"
+        attrs["reportInputDuringAgentSpeech"] = "speech"
+        attrs["hints"] = MEETING_HINTS + "," + settings.hints
     relay = ET.SubElement(connect, "ConversationRelay", {k: v for k, v in attrs.items() if v})
+    for name, value in (parameters or {}).items():
+        ET.SubElement(relay, "Parameter", {"name": name, "value": value})
     ET.SubElement(
         relay,
         "Language",
