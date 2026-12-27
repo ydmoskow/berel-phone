@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Bring Berel to a meeting</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #1d2430; background: #f6f1e6; }
+    main { max-width: 520px; margin: 0 auto; padding: 28px 18px 40px; }
+    h1 { font-size: 28px; margin: 6px 0 6px; }
+    p { line-height: 1.45; color: #3b4250; }
+    img { width: 96px; height: 96px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+    label { display: block; font-weight: 600; margin: 18px 0 6px; }
+    input { width: 100%; font-size: 17px; padding: 12px 14px; border: 2px solid #b9c4d6; border-radius: 10px; background: #fff; }
+    input:focus { outline: none; border-color: #2f6fd6; }
+    button { margin-top: 18px; font-size: 18px; font-weight: 700; padding: 13px 20px; border-radius: 10px; border: 0; cursor: pointer; }
+    .go { background: #2f6fd6; color: #fff; width: 100%; }
+    .leave { background: #fff; color: #8a4600; border: 2px solid #e07b00; }
+    #status { margin-top: 18px; padding: 12px 14px; border-radius: 10px; background: #e3ecfb; border: 2px solid #2f6fd6; display: none; }
+    #status.warn { background: #fdebd3; border-color: #e07b00; border-style: dashed; }
+    small { color: #5b6270; }
+  </style>
+</head>
+<body>
+<main>
+  <img src="/static/img/berel-face.webp" alt="" />
+  <h1>Bring Berel to a meeting</h1>
+  <p>Paste a Zoom, Google Meet or Teams link. Berel joins as a participant, listens quietly, and answers when someone says <b>“Berel, …”</b>. Sources he opens appear on his video tile. Say <b>“Berel, please leave the meeting”</b> when you're done.</p>
+  <p><small>Google Meet: admit “Berel” from the waiting room. His voice runs on Twilio Conversation Relay.</small></p>
+  <form id="f">
+    <label for="url">Meeting link</label>
+    <input id="url" type="url" placeholder="https://meet.google.com/abc-defg-hij" required />
+    <label for="code">Admin code</label>
+    <input id="code" type="password" autocomplete="current-password" required />
+    <button class="go" type="submit">Send Berel</button>
+  </form>
+  <div id="status" role="status"></div>
+  <button id="leave" class="leave" type="button" hidden>Ask Berel to leave</button>
+</main>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const saved = localStorage.getItem("berel-admin-code"); if (saved) $("code").value = saved;
+  let mid = "", bot = "", timer = null;
+  const LABEL = { joining_call: "Joining…", in_waiting_room: "In the waiting room — please admit “Berel”",
+    in_call_not_recording: "In the meeting", in_call_recording: "In the meeting", call_ended: "Left the meeting",
+    done: "Left the meeting", fatal: "Couldn't join" };
+  function show(text, warn) { const s = $("status"); s.style.display = "block"; s.textContent = text; s.className = warn ? "warn" : ""; }
+  async function api(path, opts) {
+    const r = await fetch(path, Object.assign({ headers: { "content-type": "application/json", "x-admin-code": $("code").value } }, opts || {}));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || j.error || ("HTTP " + r.status));
+    return j;
+  }
+  async function poll() {
+    try {
+      const s = await api("/api/meet/status?bot=" + encodeURIComponent(bot));
+      const label = LABEL[s.code] || s.code;
+      show("Berel: " + label + (s.code === "fatal" && s.sub_code ? " (" + s.sub_code + ")" : ""), s.code === "in_waiting_room" || s.code === "fatal");
+      if (["call_ended", "done", "fatal"].includes(s.code)) { clearInterval(timer); $("leave").hidden = true; }
+    } catch (e) { /* keep polling */ }
+  }
+  $("f").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    localStorage.setItem("berel-admin-code", $("code").value);
+    show("Sending Berel…");
+    try {
+      const j = await api("/api/meet/join", { method: "POST", body: JSON.stringify({ meeting_url: $("url").value.trim() }) });
+      mid = j.mid; bot = j.bot_id; $("leave").hidden = false;
+      show("Berel is on his way.");
+      clearInterval(timer); timer = setInterval(poll, 4000);
+    } catch (e) { show("Couldn't send Berel: " + e.message, true); }
+  });
+  $("leave").addEventListener("click", async () => {
+    try { await api("/api/meet/stop", { method: "POST", body: JSON.stringify({ mid, bot_id: bot }) }); show("Asked Berel to leave."); }
+    catch (e) { show("Couldn't reach Berel: " + e.message, true); }
+  });
+})();
+</script>
+</body>
+</html>

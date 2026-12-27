@@ -1,0 +1,63 @@
+/* Meeting Berel (Twilio build), adapted from the web app's meeting camera: the bot's camera, 1280x720. Danny is colour blind: state by icon + words + blue/orange, never red/green.
+   v149: phones crop the 16:9 tile to its middle (square or 9:16), so all content lives in a centred column
+   (x 440..840, ~400px). The sides are only background. */
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; color: #1d2430; font-family: Inter, system-ui, sans-serif;
+  background: radial-gradient(ellipse 520px 640px at 50% 45%, #fbf8f1 0%, #f4eee1 70%, #ece4d2 100%); }
+.col { position: absolute; left: 50%; top: 0; width: 380px; height: 720px; margin-left: -190px;
+  display: flex; flex-direction: column; align-items: center; padding: 30px 0 18px; }
+.who { display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; flex: 0 0 auto; }
+.face { --lv: 0; --tilt: 0; position: relative; width: 250px; height: 250px; margin-top: 22px; transition: width .35s, height .35s, margin .35s; }
+.face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 6px solid #fff; display: block;
+  box-shadow: 0 8px 28px rgba(0,0,0,.22); transform-origin: 50% 85%;
+  transform: translateY(calc(var(--lv) * -8px)) rotate(calc(var(--tilt) * 1deg)) scale(calc(1 + var(--lv) * .05)); }
+.face::after { content: ""; position: absolute; inset: -11px; border-radius: 50%; border: 7px solid #2f6fd6;
+  opacity: .35; transition: border-color .2s; pointer-events: none; }
+body[data-state="speaking"] .face::after { border-color: #e07b00; opacity: calc(.55 + var(--lv) * .45); transform: scale(calc(1 + var(--lv) * .06)); }
+body[data-state="thinking"] .face::after { border-color: #e07b00; border-style: dashed; opacity: .8; animation: spin 6s linear infinite; }
+body[data-state="listening"] .face::after { border-color: #2f6fd6; opacity: .55; }
+@keyframes spin { to { transform: rotate(360deg); } }
+h1 { margin: 24px 0 10px; font-size: 44px; line-height: 1.05; font-weight: 700; letter-spacing: .5px; transition: font-size .35s, margin .35s; }
+.state { display: inline-flex; align-items: center; gap: 10px; padding: 8px 20px 8px 16px; border-radius: 999px; font-size: 24px; font-weight: 600;
+  background: #e3ecfb; color: #1a4fa3; border: 2px solid #2f6fd6; max-width: 100%; white-space: nowrap; }
+.state .ico { width: 26px; height: 26px; flex: 0 0 auto; }
+body[data-state="speaking"] .state, body[data-state="thinking"] .state { background: #fdebd3; color: #8a4600; border-color: #e07b00; }
+body[data-state="error"] .state { background: #eee; color: #333; border-color: #666; border-style: dashed; }
+.hint { margin: 16px 0 0; font-size: 21px; color: #4a5160; width: 100%; line-height: 1.35; }
+.hint.he { margin-top: 6px; font-family: "Frank Ruhl Libre", serif; font-size: 23px; }
+
+/* sources: one compact card in the centre column, under the (smaller) portrait */
+.srcs { width: 100%; flex: 1 1 auto; min-height: 0; margin-top: 14px; display: flex; flex-direction: column; }
+.srcs[hidden] { display: none; }
+body:not(.has-src) .who { margin-top: auto; }  /* no sources: portrait block sits mid-height */
+body.has-src .face { width: 132px; height: 132px; margin-top: 0; }
+body.has-src h1 { font-size: 30px; margin: 14px 0 8px; }
+body.has-src .state { font-size: 20px; padding: 6px 16px 6px 12px; }
+body.has-src .state .ico { width: 22px; height: 22px; }
+body.has-src .hint { display: none; }
+.cards { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.card { background: #fff; border-radius: 14px; box-shadow: 0 3px 14px rgba(0,0,0,.12); border-top: 6px solid #2f6fd6; padding: 12px 18px 14px;
+  flex: 0 1 auto; max-height: 100%; overflow: hidden; position: relative; }
+.card .ref { font-size: 21px; font-weight: 700; color: #1a4fa3; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.card .ref svg { width: 22px; height: 22px; flex: 0 0 auto; color: #6b5a33; }
+.card .he { font-family: "Frank Ruhl Libre", serif; font-size: 23px; line-height: 1.45; direction: rtl; text-align: right; }
+.card .en { font-size: 17px; line-height: 1.4; color: #333; margin-top: 6px; }
+.card .lock, .card .note { font-size: 15px; color: #555; margin-top: 6px; }
+.card .lock svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
+.card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: linear-gradient(rgba(255,255,255,0), #fff); }
+
+/* what was asked / what he is saying, also inside the column */
+.cap { width: 100%; flex: 0 0 auto; margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 4px; text-align: center; }
+body.has-src .cap { margin-top: 10px; }
+.asked { font-size: 18px; color: #1a4fa3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asked svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
+.said { font-size: 21px; line-height: 1.35; color: #1d2430; max-height: 57px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.said:empty { display: none; }
+
+/* v150: a new source card flashes briefly so the room notices it changed (blue outline, no red/green) */
+.card.fresh { animation: cardIn 1.1s ease-out; }
+@keyframes cardIn { 0% { transform: translateY(8px); opacity: .2; box-shadow: 0 0 0 3px #2f6fd6; } 60% { opacity: 1; box-shadow: 0 0 0 3px #2f6fd6; } 100% { transform: none; box-shadow: 0 0 0 0 transparent; } }
+
+.via { font-size: 13px; color: #7a7f8a; margin-top: 6px; }
+body.has-src .via { display: none; }
+.card .env { font-size: 12px; color: #777; margin-top: 4px; }

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1280, height=720" />
+  <meta name="robots" content="noindex" />
+  <title>Berel · meeting</title>
+  <!-- Meeting Berel (Twilio build): this page is the camera of the Recall.ai meeting bot (1280x720).
+       Inside the bot, getUserMedia gives the meeting audio and whatever the page plays is heard in the meeting.
+       The page places a Twilio Voice SDK call to our TwiML App -> Conversation Relay, so Twilio does all the
+       listening, turn-taking, barge-in and speaking. Everything essential sits in a centred column because phones
+       crop the 16:9 tile to its middle. Icons are inline SVG (the bot's Chrome has no emoji font). Colour-blind
+       safe: state by icon + words + blue/orange, never red/green. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/meet.css?v=1" />
+</head>
+<body data-state="starting">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-ear" viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0c0 2.2-1.3 3.2-2.4 4.1-1 .8-1.6 1.4-1.6 2.9a3 3 0 0 1-5.6 1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M10 9.5a2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C5.5 4.5 8.5 4.5 12 6.5c3.5-2 6.5-2 9-1V19c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.5V20" stroke="currentColor" stroke-width="2"/></symbol>
+      <symbol id="i-think" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="18" cy="12" r="2.2" fill="currentColor"/></symbol>
+      <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 10v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.3" fill="currentColor"/></symbol>
+      <symbol id="i-wave" viewBox="0 0 24 24"><path d="M7 13V7a1.5 1.5 0 0 1 3 0v5M10 11V5a1.5 1.5 0 0 1 3 0v6M13 11V6a1.5 1.5 0 0 1 3 0v6M16 12V9a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-12 4l-3-4a1.5 1.5 0 0 1 2.3-2L7 13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+      <symbol id="i-ask" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.9v.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.2" fill="currentColor"/></symbol>
+    </defs>
+  </svg>
+  <main class="col">
+    <section class="who">
+      <div id="face" class="face"><img id="faceImg" src="/static/img/berel-face.webp" alt="" width="256" height="256" /></div>
+      <h1 id="pname">Berel</h1>
+      <div id="state" class="state"><svg class="ico" aria-hidden="true"><use id="stateIco" href="#i-wait"/></svg><span id="stateTxt">Getting ready…</span></div>
+      <p id="hint" class="hint">Say “Berel” to ask him something.</p>
+      <p id="hintHe" class="hint he" dir="rtl" lang="he">אמרו „בערל” כדי לשאול אותו</p>
+    </section>
+    <section id="srcs" class="srcs" hidden>
+      <div id="cards" class="cards"></div>
+    </section>
+    <footer class="cap">
+      <div id="asked" class="asked" hidden></div>
+      <div id="said" class="said" dir="auto"></div>
+      <div class="via">Voice by Twilio Conversation Relay · Sources from Sefaria</div>
+    </footer>
+  </main>
+  <script src="/static/vendor/twilio-voice-2.19.2.min.js"></script>
+  <script src="/static/meet.js?v=1"></script>
+</body>
+</html>
