@@ -1,12 +1,13 @@
 # Berel Phone
 
-**Call a chavrusa.** Berel Phone is a voice-first Torah learning partner you reach with an ordinary
+**Call a chavrusa, or bring one to your meeting.** Berel Phone is a voice-first Torah learning partner you reach with an ordinary
 phone call. "Berel" is an elderly Flatbush talmid chacham: warm, sharp, a little Yiddish in his
 English, and strict about sources. He speaks **English, Hebrew and Yiddish** and follows the caller's language by ear. He looks things up in the [Sefaria](https://www.sefaria.org)
 library mid-call and only cites what he actually fetched.
 
 Built for the **Twilio Voice AI Hackathon, Track 2: Voice-First NPC**. Berel is a character you
-can only meet by voice: no app, no screen, just dial and learn.
+meet by voice: dial his number, or send him into a Zoom / Google Meet where he listens and answers when
+someone says his name ([Meeting Berel](#meeting-berel-berel-joins-your-zoom-or-google-meet-twilio-voice-sdk--conversation-relay)).
 
 ![Architecture](docs/architecture.png)
 
@@ -167,6 +168,60 @@ When `YI_TRANSCRIPTION_LANGUAGE` is `en-US` or `he-IL`, the `YI_TRANSCRIPTION_PR
 settings are ignored and the English or Hebrew `<Language>` entry is reused. **Verify on a test call**
 how Yiddish sounds and is understood before demoing it.
 
+## Meeting Berel: Berel joins your Zoom or Google Meet (Twilio Voice SDK + Conversation Relay)
+
+The same Berel can sit in on a group video meeting. He listens quietly and answers only when someone
+says his name ("Berel, what does Rashi say here?"); the passage he opens appears on his video tile.
+Twilio does all the listening, turn-taking, barge-in and speaking here too. The new piece is *how the
+meeting audio reaches Twilio*: a meeting bot whose camera is a webpage that places a Twilio Voice SDK
+call.
+
+![Meeting Berel architecture](docs/meeting-architecture.png)
+
+<img src="docs/meeting-tile.jpg" alt="Berel's tile in a Google Meet test: speaking, with the Rashi he fetched from Sefaria on screen" width="640">
+
+*Berel's video tile in a live Google Meet test (2026-12-27): he was asked "Berel, what does Rashi say on the first posuk in Bereishis?", fetched Rashi from Sefaria, and answered by voice through Conversation Relay while the passage showed on his tile.*
+
+```
+meeting link -> POST /api/meet/join -> Recall.ai bot "Berel" joins the meeting
+                                        camera = GET /meet/page?t=... (our webpage, 1280x720)
+inside the bot:  page microphone = the meeting's audio, page speakers = heard by the meeting
+the page:        Twilio Voice JS SDK  --Device.connect({t})-->  TwiML App (Voice URL POST /twiml/meet)
+/twiml/meet  ->  <Connect><ConversationRelay url="wss://.../ws/meet" interruptible="speech"
+                 interruptSensitivity="medium" ignoreBackchannel="true"
+                 reportInputDuringAgentSpeech="speech"><Parameter name="mid" .../>
+/ws/meet     ->  MeetingSession: every utterance in the room arrives as a `prompt`; Berel answers only
+                 when addressed, with the room talk since his last turn as context; Gemini + Sefaria
+                 tools; the reply streams back as `text` tokens and Twilio speaks it into the meeting
+sources      ->  the server pushes the fetched passage to the page as a Voice SDK user-defined message
+                 (POST /Calls/{CallSid}/UserDefinedMessages), so the card appears on Berel's tile
+```
+
+| Piece | File | What it does |
+|---|---|---|
+| Join form + admin API | `static/join.html`, `berel_phone/meeting.py` | `GET /meet` form (paste a link + admin code); `POST /api/meet/join` creates the Recall bot (`variant: web_4_core`, `bot_name: Berel`, `output_media.camera.kind: webpage`); `GET /api/meet/status`, `POST /api/meet/stop` |
+| Camera page | `static/meet.html`, `meet.css`, `meet.js` | Twilio Voice SDK 2.x (`Twilio.Device`, vendored, Apache-2.0); ring/hang-up tones off; portrait moves with `call.on("volume")`; `call.on("messageReceived")` shows state + one compact source card; centred column so phone crops still show him; colour-blind-safe states (icon + words, blue/orange) |
+| Access token | `berel_phone/twilio_api.py` | HS256 JWT with a Voice grant limited to the one TwiML App (`outgoing.application_sid`, no incoming), signed with an API Key secret; page tokens are short-lived HMAC tokens per meeting |
+| TwiML | `berel_phone/twiml.py` | meeting variant: no greeting, no DTMF, barge-in on speech, speech reported during agent speech, Berel's name in `hints`, `<Parameter name="mid">` |
+| Meeting brain | `berel_phone/meet_session.py`, `prompts.py` (`MEETING_PROMPT`) | name detection (English + Hebrew + common ASR spellings), "Berel?" -> "Yes?" then the next words, follow-ups for 30 s after he speaks, "wait"/"Berel, stop" cuts him off, "Berel, please leave the meeting" -> goodbye, `end`, bot leaves; copyrighted translations are not shown on the card |
+| One-time Twilio setup | `POST /api/admin/twilio-setup` | proven against Twilio itself, either with the account's Auth Token (header `x-twilio-auth-token`: the server creates the API Key, and keeping the Auth Token also turns on `X-Twilio-Signature` checks) or with an API Key the owner created via the Twilio REST API (`{"api_key_sid","api_key_secret"}`, checked against `TWILIO_ACCOUNT_SID`). The server then creates or updates the TwiML App and saves everything in one Secret Manager secret (`TWILIO_CONFIG_SECRET`) with its own service account. No secret is typed into a terminal or committed |
+
+**Run a meeting:** open `https://<service>/meet`, paste the Zoom / Meet / Teams link, enter the admin
+code, press *Send Berel*. In Google Meet, admit "Berel" from the waiting room. Then say "Berel, ..."
+to ask; "Berel, please leave the meeting" to send him off (or *Ask Berel to leave* on the form).
+
+**Configuration (env):** `RECALL_API_KEY` (secret), `RECALL_BASE` (default
+`https://us-west-2.recall.ai/api/v1`), `ADMIN_CODE` (secret), `TWILIO_ACCOUNT_SID`,
+`TWILIO_CONFIG_SECRET` (Secret Manager secret name) or the explicit `TWILIO_API_KEY_SID`,
+`TWILIO_API_KEY_SECRET`, `TWILIO_TWIML_APP_SID`; optional `MEETING_GREETING` (empty = joins silently),
+`MEETING_INTERRUPT_SENSITIVITY` (`medium`), `MEETING_MAX_MINUTES` (55: Cloud Run closes WebSockets at
+60 min), `MEETING_MAX_BOTS_PER_DAY` (6). Deploy with `--max-instances 1` (meeting records live in memory).
+
+**Cost per meeting hour (list prices, Dec 2026):** Conversation Relay $0.07/min + Voice SDK leg
+$0.004/min = about **$4.44/h** on Twilio, plus the Recall.ai bot (about $0.35/h on its startup plan
+with the 4-core variant) and Gemini tokens only when he answers. Berel stays connected for the whole
+meeting, so the Twilio minutes run while he listens.
+
 ## Grounding
 
 The system prompt (`berel_phone/prompts.py`) puts the phone rules and source rules first, then the
@@ -271,7 +326,10 @@ TwiML generation, `setup -> prompt -> streamed text -> last=true`, filler before
 interrupt cancelling generation and trimming history, DTMF/tool language switching (English, Hebrew and
 Yiddish, including the Yiddish TTS/STT split and the Hebrew-letter variant), goodbye -> `end`,
 signature validation (including Twilio's published example vector) on `/twiml` and on the WebSocket
-handshake, and Gemini history handling with function calls.
+handshake, Gemini history handling with function calls, and Meeting Berel (name detection, quiet
+listening with room context, "Berel?" -> "Yes?", follow-ups, stop and leave, source cards and the
+copyright rule, the join API with a fake Recall, page tokens, the Access Token signature, meeting TwiML,
+and the Twilio setup endpoint with a fake Twilio API).
 
 ## Cost notes (check current price pages)
 
@@ -304,7 +362,8 @@ handshake, and Gemini history handling with function calls.
 
 MIT, see [LICENSE](LICENSE). Direct dependencies are permissively licensed and compatible with MIT:
 FastAPI (MIT), Uvicorn (BSD-3-Clause), Starlette (BSD-3-Clause), httpx (BSD-3-Clause),
-google-genai (Apache-2.0); dev: pytest (MIT), pytest-asyncio (Apache-2.0). None requires the project
+google-genai (Apache-2.0); the Twilio Voice JavaScript SDK in `static/vendor/` (Apache-2.0, its
+license file is next to it); dev: pytest (MIT), pytest-asyncio (Apache-2.0). None requires the project
 to use another license. Texts fetched from Sefaria at runtime carry their own licenses (shown per
 version on Sefaria); this repo ships no Sefaria texts.
 
@@ -323,4 +382,9 @@ version on Sefaria); this repo ships no Sefaria texts.
 * TTS voice list (Google Chirp3 HD, he-IL voices): https://www.twilio.com/docs/voice/twiml/say/text-speech#available-voices-and-languages
 * Onboarding and WebSocket signature validation: https://www.twilio.com/docs/voice/conversationrelay/onboarding
 * Webhook security (signature algorithm): https://www.twilio.com/docs/usage/webhooks/webhooks-security
+* Voice JavaScript SDK (Device, Call, `volume`, `messageReceived`): https://www.twilio.com/docs/voice/sdks/javascript
+* Access Tokens (Voice grant): https://www.twilio.com/docs/iam/access-tokens
+* Voice SDK Call Message Events / UserDefinedMessages: https://www.twilio.com/docs/voice/sdks/call-message-events
+* TwiML Apps: https://www.twilio.com/docs/usage/api/applications
+* Recall.ai custom meeting agent (webpage camera, meeting audio as microphone): https://docs.recall.ai/docs/meeting-agents-build-a-custom-meeting-agent
 * Gemini models: https://ai.google.dev/gemini-api/docs/models
